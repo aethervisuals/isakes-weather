@@ -1,225 +1,3 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Isakes weather</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
-      min-height: 100vh;
-      background: linear-gradient(180deg, #1b2838 0%, #27374d 45%, #161d29 100%);
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      padding: 16px;
-      overflow-x: hidden;
-    }
-    .snow {
-      position: fixed;
-      top: -10px;
-      background: #fff;
-      border-radius: 50%;
-      pointer-events: none;
-      opacity: 0.65;
-      z-index: 0;
-      animation: snowfall linear infinite;
-    }
-    @keyframes snowfall {
-      0% { transform: translateY(-10px); }
-      100% { transform: translateY(105vh); }
-    }
-    .app {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 410px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-bottom: 30px;
-    }
-    .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 2px;
-    }
-    .brand {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: #a5d8ff;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .add-btn {
-      background: rgba(255, 255, 255, 0.12);
-      border: none;
-      color: #fff;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      font-size: 22px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .search-wrap { position: relative; display: none; }
-    .search-wrap.open { display: block; }
-    .search-input {
-      width: 100%;
-      padding: 12px 16px;
-      border-radius: 16px;
-      border: 1px solid rgba(165, 216, 255, 0.35);
-      background: rgba(20, 29, 43, 0.9);
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-    }
-    .suggestions {
-      position: absolute;
-      top: calc(100% + 6px);
-      left: 0; right: 0;
-      background: #1c2636;
-      border-radius: 16px;
-      border: 1px solid rgba(255,255,255,0.15);
-      overflow: hidden;
-      z-index: 20;
-      display: none;
-    }
-    .suggestion-item { padding: 11px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.07); }
-    .suggestion-item:hover { background: rgba(255,255,255,0.1); }
-    .hero { padding: 10px 4px 18px; }
-    .city-name { font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-    .main-temp { font-size: 86px; font-weight: 300; line-height: 1; margin: 12px 0 8px; letter-spacing: -3px; }
-    .main-desc { font-size: 17px; color: #d0ebff; margin-bottom: 12px; }
-    .aqi-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.12);
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 13px;
-      font-weight: 500;
-    }
-    .card {
-      background: rgba(34, 46, 66, 0.72);
-      backdrop-filter: blur(16px);
-      border-radius: 22px;
-      padding: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      color: #a5b4fc;
-      margin-bottom: 12px;
-    }
-    .day-row {
-      display: grid;
-      grid-template-columns: 75px 32px 34px 1fr 34px;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 0;
-      font-size: 15px;
-    }
-    .day-min { color: #94a3b8; text-align: right; }
-    .day-max { font-weight: 600; }
-    .temp-bar-bg { height: 5px; background: rgba(255,255,255,0.12); border-radius: 4px; position: relative; }
-    .temp-bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #38bdf8, #818cf8); position: absolute; }
-    .hourly-scroll { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
-    .hourly-scroll::-webkit-scrollbar { display: none; }
-    .hour-item { min-width: 54px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
-    .hour-temp { font-size: 15px; font-weight: 600; }
-    .hour-wind { font-size: 11px; color: #94a3b8; }
-    .hour-time { font-size: 12px; color: #cbd5e1; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .mini-card {
-      background: rgba(34, 46, 66, 0.72);
-      border-radius: 22px;
-      padding: 15px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 145px;
-    }
-    .mini-title { font-size: 13px; color: #94a3b8; }
-    .mini-val { font-size: 26px; font-weight: 600; margin-top: 4px; }
-    .gauge-wrap { display: flex; justify-content: flex-end; margin-top: 8px; }
-    .sun-times { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; margin-top: 6px; }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="top-bar">
-      <div class="brand">❄️ Isakes weather</div>
-      <button class="add-btn" id="toggleSearch" title="Поиск города">+</button>
-    </div>
-
-    <div class="search-wrap" id="searchWrap">
-      <input type="text" class="search-input" id="cityInput" placeholder="Введите город..." autocomplete="off" />
-      <div class="suggestions" id="suggestions"></div>
-    </div>
-
-    <div class="hero">
-      <div class="city-name"><span id="cityName">Кимовск</span> <span style="font-size:14px;opacity:0.7">➤</span></div>
-      <div class="main-temp" id="mainTemp">--°</div>
-      <div class="main-desc" id="mainDesc">Загрузка...</div>
-      <div class="aqi-pill">🍃 ИКВ <span id="aqiVal">--</span></div>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span>📅 Прогноз на 5 дней</span><span>Open-Meteo ▸</span></div>
-      <div id="dailyList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span>Прогноз на 24 ч</span><span id="hourlySub">Почасово</span></div>
-      <svg id="hourlySvg" width="100%" height="55" viewBox="0 0 360 55" preserveAspectRatio="none" style="margin-bottom:6px;"></svg>
-      <div class="hourly-scroll" id="hourlyList"></div>
-    </div>
-
-    <div class="grid-2">
-      <div class="mini-card">
-        <div><div class="mini-title">УФ</div><div class="mini-val" id="uvVal">Низкий</div></div>
-        <div class="gauge-wrap" id="uvGauge"></div>
-      </div>
-      <div class="mini-card">
-        <div><div class="mini-title">Влажность</div><div class="mini-val" id="humVal">--%</div></div>
-        <div class="gauge-wrap" id="humGauge"></div>
-      </div>
-      <div class="mini-card">
-        <div><div class="mini-title">Ощущается</div><div class="mini-val" id="feelsVal">--°</div></div>
-        <div class="gauge-wrap" id="feelsGauge"></div>
-      </div>
-      <div class="mini-card">
-        <div><div class="mini-title" id="windDir">Ветер</div><div class="mini-val" id="windVal">--</div></div>
-        <div class="gauge-wrap" id="windGauge"></div>
-      </div>
-      <div class="mini-card">
-        <div><div class="mini-title">Восход</div><div class="mini-val" id="sunriseVal">--:--</div></div>
-        <div>
-          <svg width="100%" height="36" viewBox="0 0 120 36">
-            <path d="M10,32 Q60,-6 110,32" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="3"/>
-            <path d="M10,32 Q45,5 75,18" fill="none" stroke="#fbbf24" stroke-width="3"/>
-            <circle cx="75" cy="18" r="4" fill="#fbbf24"/>
-          </svg>
-          <div class="sun-times"><span id="sunStart">--:--</span><span id="sunEnd">--:--</span></div>
-        </div>
-      </div>
-      <div class="mini-card">
-        <div><div class="mini-title">Давление</div><div class="mini-val" id="pressVal">---</div></div>
-        <div class="gauge-wrap" id="pressGauge"></div>
-      </div>
-    </div>
-  </div>
   <script>
     for (let i = 0; i < 35; i++) {
       const s = document.createElement('div');
@@ -259,107 +37,204 @@
 
     async function searchCities(q) {
       if (q.trim().length < 2) { suggestionsBox.style.display = 'none'; return; }
-      const host = ['geocoding-api', 'open-meteo', 'com'].join('.');
-      const res = await fetch('https://' + host + '/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=ru&format=json');
-      const data = await res.json();
-      if (!data.results) { suggestionsBox.style.display = 'none'; return; }
-      suggestionsBox.innerHTML = '';
-      data.results.forEach(function(c) {
-        const div = document.createElement('div');
-        div.className = 'suggestion-item';
-        div.innerHTML = '<b>' + c.name + '</b><div style="font-size:12px;color:#94a3b8">' + [c.admin1, c.country].filter(Boolean).join(', ') + '</div>';
-        div.onclick = function() {
-          cityInput.value = '';
-          suggestionsBox.style.display = 'none';
-          searchWrap.classList.remove('open');
-          loadWeather(c.latitude, c.longitude, c.name);
-        };
-        suggestionsBox.appendChild(div);
-      });
-      suggestionsBox.style.display = 'block';
+      try {
+        const res = await fetch('https://open-meteo.com' + encodeURIComponent(q) + '&count=5&language=ru&format=json');
+        const data = await res.json();
+        if (!data.results) { suggestionsBox.style.display = 'none'; return; }
+        suggestionsBox.innerHTML = '';
+        data.results.forEach(function(c) {
+          const div = document.createElement('div');
+          div.className = 'suggestion-item';
+          div.innerHTML = '<b>' + c.name + '</b><div style="font-size:12px;color:#94a3b8">' + [c.admin1, c.country].filter(Boolean).join(', ') + '</div>';
+          div.onclick = function() {
+            cityInput.value = '';
+            suggestionsBox.style.display = 'none';
+            searchWrap.classList.remove('open');
+            loadWeather(c.latitude, c.longitude, c.name);
+          };
+          suggestionsBox.appendChild(div);
+        });
+        suggestionsBox.style.display = 'block';
+      } catch (e) {
+        suggestionsBox.style.display = 'none';
+      }
     }
+    function renderUI(data) {
+      document.getElementById('mainTemp').textContent = data.tNow + '°';
+      document.getElementById('mainDesc').textContent = data.desc + ' ' + data.tMax0 + '°/' + data.tMin0 + '°';
+      document.getElementById('aqiVal').textContent = data.aqi;
 
-    async function loadWeather(lat, lon, name) {
-      document.getElementById('cityName').textContent = name;
-      const wHost = ['api', 'open-meteo', 'com'].join('.');
-      const aHost = ['air-quality-api', 'open-meteo', 'com'].join('.');
-      const wUrl = 'https://' + wHost + '/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,wind_speed_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto';
-      const aUrl = 'https://' + aHost + '/v1/air-quality?latitude=' + lat + '&longitude=' + lon + '&current=european_aqi';
-
-      const [wRes, aRes] = await Promise.all([fetch(wUrl), fetch(aUrl)]);
-      const w = await wRes.json();
-      const a = await aRes.json();
-      const cur = w.current;
-
-      const tNow = Math.round(cur.temperature_2m);
-      const tMax0 = Math.round(w.daily.temperature_2m_max[0]);
-      const tMin0 = Math.round(w.daily.temperature_2m_min[0]);
-      document.getElementById('mainTemp').textContent = tNow + '°';
-      document.getElementById('mainDesc').textContent = (texts[cur.weather_code] || 'Облачно') + ' ' + tMax0 + '°/' + tMin0 + '°';
-      document.getElementById('aqiVal').textContent = a.current ? a.current.european_aqi : 42;
-
-      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
       const dailyEl = document.getElementById('dailyList');
       dailyEl.innerHTML = '';
-      const allMin = Math.min.apply(null, w.daily.temperature_2m_min.slice(0, 5));
-      const allMax = Math.max.apply(null, w.daily.temperature_2m_max.slice(0, 5));
+      const allMin = Math.min(...data.daily.map(d => d.min));
+      const allMax = Math.max(...data.daily.map(d => d.max));
       const span = Math.max(1, allMax - allMin);
 
-      for (let i = 0; i < 5; i++) {
-        const d = new Date(w.daily.time[i]);
-        const dName = i === 0 ? 'Сегодня' : (i === 1 ? 'Завтра' : days[d.getDay()]);
-        const mn = Math.round(w.daily.temperature_2m_min[i]);
-        const mx = Math.round(w.daily.temperature_2m_max[i]);
-        const left = ((mn - allMin) / span) * 100;
-        const width = Math.max(12, ((mx - mn) / span) * 100);
-        dailyEl.innerHTML += '<div class="day-row"><span>' + dName + '</span><span>' + (icons[w.daily.weather_code[i]] || '☁️') + '</span><span class="day-min">' + mn + '°</span><div class="temp-bar-bg"><div class="temp-bar-fill" style="left:' + left + '%;width:' + width + '%"></div></div><span class="day-max">' + mx + '°</span></div>';
-      }
+      data.daily.forEach(d => {
+        const left = ((d.min - allMin) / span) * 100;
+        const width = Math.max(12, ((d.max - d.min) / span) * 100);
+        dailyEl.innerHTML += '<div class="day-row"><span>' + d.name + '</span><span>' + d.icon + '</span><span class="day-min">' + d.min + '°</span><div class="temp-bar-bg"><div class="temp-bar-fill" style="left:' + left + '%;width:' + width + '%"></div></div><span class="day-max">' + d.max + '°</span></div>';
+      });
 
-      const nowH = new Date().getHours();
       const hList = document.getElementById('hourlyList');
       hList.innerHTML = '';
       const pts = [];
-      for (let i = nowH; i < nowH + 12; i++) {
-        const tempH = Math.round(w.hourly.temperature_2m[i]);
-        const windH = w.hourly.wind_speed_10m[i].toFixed(1);
-        const timeStr = i === nowH ? 'Сейчас' : w.hourly.time[i].slice(11, 16);
-        pts.push(tempH);
-        hList.innerHTML += '<div class="hour-item"><span class="hour-temp">' + tempH + '°</span><span>' + (icons[w.hourly.weather_code[i]] || '☁️') + '</span><span class="hour-wind">' + windH + ' км/ч</span><span class="hour-time">' + timeStr + '</span></div>';
-      }
+      data.hourly.forEach(h => {
+        pts.push(h.temp);
+        hList.innerHTML += '<div class="hour-item"><span class="hour-temp">' + h.temp + '°</span><span>' + h.icon + '</span><span class="hour-wind">' + h.wind + ' км/ч</span><span class="hour-time">' + h.time + '</span></div>';
+      });
 
-      const minP = Math.min.apply(null, pts), maxP = Math.max.apply(null, pts);
+      const minP = Math.min(...pts), maxP = Math.max(...pts);
       const pRange = Math.max(1, maxP - minP);
       let poly = '';
-      pts.forEach(function(val, idx) {
+      pts.forEach((val, idx) => {
         const x = 15 + idx * 30;
         const y = 42 - ((val - minP) / pRange) * 28;
         poly += x + ',' + y + ' ';
       });
       document.getElementById('hourlySvg').innerHTML = '<polyline fill="none" stroke="#60a5fa" stroke-width="2.5" points="' + poly.trim() + '"/>';
 
-      const uv = Math.round(w.hourly.uv_index[nowH] || 1);
-      document.getElementById('uvVal').textContent = uv < 3 ? 'Низкий' : (uv < 6 ? 'Умеренный' : 'Высокий');
-      document.getElementById('uvGauge').innerHTML = makeArc(uv / 10, '#38bdf8', uv);
+      document.getElementById('uvVal').textContent = data.uv < 3 ? 'Низкий' : (data.uv < 6 ? 'Умеренный' : 'Высокий');
+      document.getElementById('uvGauge').innerHTML = makeArc(data.uv / 10, '#38bdf8', data.uv);
 
-      document.getElementById('humVal').textContent = cur.relative_humidity_2m + '%';
-      document.getElementById('humGauge').innerHTML = makeArc(cur.relative_humidity_2m / 100, '#3b82f6', '💧');
+      document.getElementById('humVal').textContent = data.hum + '%';
+      document.getElementById('humGauge').innerHTML = makeArc(data.hum / 100, '#3b82f6', '💧');
 
-      document.getElementById('feelsVal').textContent = Math.round(cur.apparent_temperature) + '°';
-      document.getElementById('feelsGauge').innerHTML = makeArc((cur.apparent_temperature + 30) / 60, '#60a5fa', '🌡️');
+      document.getElementById('feelsVal').textContent = data.feels + '°';
+      document.getElementById('feelsGauge').innerHTML = makeArc((data.feels + 30) / 60, '#60a5fa', '🌡️');
 
-      document.getElementById('windDir').textContent = getDir(cur.wind_direction_10m);
-      document.getElementById('windVal').textContent = cur.wind_speed_10m.toFixed(1);
-      document.getElementById('windGauge').innerHTML = makeArc(cur.wind_speed_10m / 50, '#38bdf8', 'km/h');
+      document.getElementById('windDir').textContent = data.windDir;
+      document.getElementById('windVal').textContent = data.wind;
+      document.getElementById('windGauge').innerHTML = makeArc(parseFloat(data.wind) / 50, '#38bdf8', 'km/h');
 
-      const sr = w.daily.sunrise[0].slice(11, 16);
-      const ss = w.daily.sunset[0].slice(11, 16);
-      document.getElementById('sunriseVal').textContent = sr;
-      document.getElementById('sunStart').textContent = sr;
-      document.getElementById('sunEnd').textContent = ss;
+      document.getElementById('sunriseVal').textContent = data.sunrise;
+      document.getElementById('sunStart').textContent = data.sunrise;
+      document.getElementById('sunEnd').textContent = data.sunset;
 
-      const mmHg = Math.round(cur.surface_pressure * 0.75006);
-      document.getElementById('pressVal').textContent = mmHg;
-      document.getElementById('pressGauge').innerHTML = makeArc((mmHg - 720) / 60, '#3b82f6', 'mmHg');
+      document.getElementById('pressVal').textContent = data.press;
+      document.getElementById('pressGauge').innerHTML = makeArc((data.press - 720) / 60, '#3b82f6', 'mmHg');
+    }
+    async function loadFromOpenMeteo(lat, lon) {
+      const wUrl = 'https://open-meteo.com' + lat + '&longitude=' + lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,wind_speed_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto';
+      const wRes = await fetch(wUrl);
+      if (!wRes.ok) throw new Error('Open-Meteo error');
+      const w = await wRes.json();
+
+      let aqi = 35;
+      try {
+        const aRes = await fetch('https://open-meteo.com' + lat + '&longitude=' + lon + '&current=european_aqi');
+        const a = await aRes.json();
+        if (a.current) aqi = a.current.european_aqi;
+      } catch (e) {}
+
+      const cur = w.current;
+      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const daily = [];
+      for (let i = 0; i < 5; i++) {
+        const d = new Date(w.daily.time[i]);
+        daily.push({
+          name: i === 0 ? 'Сегодня' : (i === 1 ? 'Завтра' : days[d.getDay()]),
+          icon: icons[w.daily.weather_code[i]] || '☁️',
+          min: Math.round(w.daily.temperature_2m_min[i]),
+          max: Math.round(w.daily.temperature_2m_max[i])
+        });
+      }
+
+      const nowH = new Date().getHours();
+      const hourly = [];
+      for (let i = nowH; i < nowH + 12; i++) {
+        hourly.push({
+          temp: Math.round(w.hourly.temperature_2m[i]),
+          icon: icons[w.hourly.weather_code[i]] || '☁️',
+          wind: w.hourly.wind_speed_10m[i].toFixed(1),
+          time: i === nowH ? 'Сейчас' : w.hourly.time[i].slice(11, 16)
+        });
+      }
+
+      return {
+        tNow: Math.round(cur.temperature_2m),
+        desc: texts[cur.weather_code] || 'Облачно',
+        tMax0: Math.round(w.daily.temperature_2m_max[0]),
+        tMin0: Math.round(w.daily.temperature_2m_min[0]),
+        aqi,
+        daily,
+        hourly,
+        uv: Math.round(w.hourly.uv_index[nowH] || 1),
+        hum: cur.relative_humidity_2m,
+        feels: Math.round(cur.apparent_temperature),
+        windDir: getDir(cur.wind_direction_10m),
+        wind: cur.wind_speed_10m.toFixed(1),
+        sunrise: w.daily.sunrise[0].slice(11, 16),
+        sunset: w.daily.sunset[0].slice(11, 16),
+        press: Math.round(cur.surface_pressure * 0.75006)
+      };
+    }
+    async function loadFromWttr(lat, lon) {
+      const res = await fetch('https://wttr.in' + lat + ',' + lon + '?format=j1&lang=ru');
+      if (!res.ok) throw new Error('wttr error');
+      const j = await res.json();
+      const cur = j.current_condition[0];
+      const wDays = j.weather;
+      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+      const daily = [];
+      for (let i = 0; i < 5; i++) {
+        const src = wDays[Math.min(i, wDays.length - 1)];
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        daily.push({
+          name: i === 0 ? 'Сегодня' : (i === 1 ? 'Завтра' : days[d.getDay()]),
+          icon: '⛅',
+          min: parseInt(src.mintempC),
+          max: parseInt(src.maxtempC)
+        });
+      }
+
+      const hourly = [];
+      const hSrc = wDays[0].hourly.concat(wDays[1] ? wDays[1].hourly : []);
+      for (let i = 0; i < Math.min(12, hSrc.length); i++) {
+        const hh = String(Math.floor(parseInt(hSrc[i].time) / 100)).padStart(2, '0') + ':00';
+        hourly.push({
+          temp: parseInt(hSrc[i].tempC),
+          icon: '⛅',
+          wind: parseFloat(hSrc[i].windspeedKmph).toFixed(1),
+          time: i === 0 ? 'Сейчас' : hh
+        });
+      }
+
+      return {
+        tNow: parseInt(cur.temp_C),
+        desc: (cur.lang_ru && cur.lang_ru[0]) ? cur.lang_ru[0].value : 'Облачно',
+        tMax0: parseInt(wDays[0].maxtempC),
+        tMin0: parseInt(wDays[0].mintempC),
+        aqi: 38,
+        daily,
+        hourly,
+        uv: parseInt(cur.uvIndex || 1),
+        hum: parseInt(cur.humidity),
+        feels: parseInt(cur.FeelsLikeC),
+        windDir: getDir(parseInt(cur.winddirDegree || 0)),
+        wind: parseFloat(cur.windspeedKmph).toFixed(1),
+        sunrise: wDays[0].astronomy[0].sunrise.slice(0, 5),
+        sunset: wDays[0].astronomy[0].sunset.slice(0, 5),
+        press: Math.round(parseInt(cur.pressure) * 0.75006)
+      };
+    }
+
+    async function loadWeather(lat, lon, name) {
+      document.getElementById('cityName').textContent = name;
+      document.getElementById('mainDesc').textContent = 'Загрузка...';
+      try {
+        const data = await loadFromOpenMeteo(lat, lon);
+        renderUI(data);
+      } catch (e) {
+        try {
+          const fallbackData = await loadFromWttr(lat, lon);
+          renderUI(fallbackData);
+        } catch (err2) {
+          document.getElementById('mainDesc').textContent = 'Нет связи с сервером';
+        }
+      }
     }
 
     cityInput.addEventListener('input', function(e) {
@@ -369,5 +244,3 @@
 
     loadWeather(53.9708, 38.5322, 'Кимовск');
   </script>
-</body>
-</html>
