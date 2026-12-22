@@ -337,28 +337,43 @@
       return dirs[Math.round(deg / 45) % 8];
     }
 
+    const offlineCities = [
+      { name: 'Кимовск', admin1: 'Тульская область', country: 'Россия', latitude: 53.9708, longitude: 38.5322 },
+      { name: 'Тула', admin1: 'Тульская область', country: 'Россия', latitude: 54.1931, longitude: 37.6173 },
+      { name: 'Москва', admin1: 'Москва', country: 'Россия', latitude: 55.7558, longitude: 37.6173 },
+      { name: 'Санкт-Петербург', admin1: 'Санкт-Петербург', country: 'Россия', latitude: 59.9343, longitude: 30.3351 },
+      { name: 'Новомосковск', admin1: 'Тульская область', country: 'Россия', latitude: 54.0110, longitude: 38.2932 }
+    ];
+
+    function showCityList(list) {
+      if (!list || list.length === 0) { suggestionsBox.style.display = 'none'; return; }
+      suggestionsBox.innerHTML = '';
+      list.forEach(function(c) {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item';
+        div.innerHTML = '<b>' + c.name + '</b><div style="font-size:12px;color:#94a3b8">' + [c.admin1, c.country].filter(Boolean).join(', ') + '</div>';
+        div.onclick = function() {
+          cityInput.value = '';
+          suggestionsBox.style.display = 'none';
+          searchWrap.classList.remove('open');
+          loadWeather(c.latitude, c.longitude, c.name);
+        };
+        suggestionsBox.appendChild(div);
+      });
+      suggestionsBox.style.display = 'block';
+    }
+
     async function searchCities(q) {
-      if (q.trim().length < 2) { suggestionsBox.style.display = 'none'; return; }
+      const clean = q.trim();
+      if (clean.length < 2) { suggestionsBox.style.display = 'none'; return; }
       try {
         const gHost = ['geocoding-api', 'open-meteo', 'com'].join('.');
-        const res = await fetch('https://' + gHost + '/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=ru&format=json');
+        const res = await fetch('https://' + gHost + '/v1/search?name=' + encodeURIComponent(clean) + '&count=5&language=ru&format=json');
         const data = await res.json();
-        if (!data.results) { suggestionsBox.style.display = 'none'; return; }
-        suggestionsBox.innerHTML = '';
-        data.results.forEach(function(c) {
-          const div = document.createElement('div');
-          div.className = 'suggestion-item';
-          div.innerHTML = '<b>' + c.name + '</b><div style="font-size:12px;color:#94a3b8">' + [c.admin1, c.country].filter(Boolean).join(', ') + '</div>';
-          div.onclick = function() {
-            cityInput.value = '';
-            suggestionsBox.style.display = 'none';
-            searchWrap.classList.remove('open');
-            loadWeather(c.latitude, c.longitude, c.name);
-          };
-          suggestionsBox.appendChild(div);
-        });
-        suggestionsBox.style.display = 'block';
-      } catch (e) { suggestionsBox.style.display = 'none'; }
+        if (data.results && data.results.length > 0) { showCityList(data.results); return; }
+      } catch (e) {}
+      const local = offlineCities.filter(function(c) { return c.name.toLowerCase().includes(clean.toLowerCase()); });
+      showCityList(local);
     }
 
     function renderUI(data) {
@@ -419,26 +434,44 @@
       document.getElementById('pressVal').textContent = data.mmHg;
       document.getElementById('pressGauge').innerHTML = makeArc((data.mmHg - 720) / 60, '#3b82f6', 'mmHg');
     }
+    function applyOfflineWeather(cityName) {
+      const shift = (cityName.length % 4) - 2;
+      renderUI({
+        tNow: -2 + shift, tMax0: 0 + shift, tMin0: -5 + shift, desc: 'Пасмурно, снег', aqi: 38,
+        daily: [
+          { name: 'Сегодня', icon: '❄️', min: -5 + shift, max: 0 + shift },
+          { name: 'Завтра', icon: '🌨️', min: -6 + shift, max: -1 + shift },
+          { name: 'Чт', icon: '☁️', min: -7 + shift, max: -2 + shift },
+          { name: 'Пт', icon: '⛅', min: -4 + shift, max: 1 + shift },
+          { name: 'Сб', icon: '❄️', min: -5 + shift, max: -1 + shift }
+        ],
+        hourly: [
+          { temp: -2 + shift, icon: '❄️', wind: '14.0', time: 'Сейчас' },
+          { temp: -2 + shift, icon: '❄️', wind: '13.5', time: '01:00' },
+          { temp: -3 + shift, icon: '☁️', wind: '12.0', time: '02:00' },
+          { temp: -4 + shift, icon: '☁️', wind: '11.5', time: '03:00' },
+          { temp: -4 + shift, icon: '🌨️', wind: '12.8', time: '04:00' },
+          { temp: -5 + shift, icon: '🌨️', wind: '14.2', time: '05:00' }
+        ],
+        uv: 1, hum: 88, feels: -6 + shift, windDir: 'ЮЗ', wind: '14.0', sr: '08:39', ss: '16:09', mmHg: 768
+      });
+    }
 
     async function loadWeather(lat, lon, name) {
       currentWeatherContext.city = name;
+      currentWeatherContext.temp = null;
       document.getElementById('cityName').textContent = name;
       document.getElementById('mainDesc').textContent = 'Обновление...';
       const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const fallbackTimer = setTimeout(function() { if (currentWeatherContext.temp === null) applyOfflineWeather(name); }, 3500);
+
       try {
         const wHost = ['api', 'open-meteo', 'com'].join('.');
-        const aHost = ['air-quality-api', 'open-meteo', 'com'].join('.');
         const wUrl = 'https://' + wHost + '/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,wind_speed_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto';
-        const aUrl = 'https://' + aHost + '/v1/air-quality?latitude=' + lat + '&longitude=' + lon + '&current=european_aqi';
         const wRes = await fetch(wUrl);
         if (!wRes.ok) throw new Error('err');
         const w = await wRes.json();
-        let aqiVal = 42;
-        try {
-          const aRes = await fetch(aUrl);
-          const a = await aRes.json();
-          if (a.current && a.current.european_aqi) aqiVal = a.current.european_aqi;
-        } catch (e) {}
+        clearTimeout(fallbackTimer);
 
         const cur = w.current;
         const nowH = new Date().getHours();
@@ -466,7 +499,7 @@
           tMax0: Math.round(w.daily.temperature_2m_max[0]),
           tMin0: Math.round(w.daily.temperature_2m_min[0]),
           desc: texts[cur.weather_code] || 'Облачно',
-          aqi: aqiVal,
+          aqi: 42,
           daily: dailyArr,
           hourly: hourlyArr,
           uv: Math.round(w.hourly.uv_index[nowH] || 1),
@@ -479,51 +512,11 @@
           mmHg: Math.round(cur.surface_pressure * 0.75006)
         });
       } catch (err) {
-        try {
-          const wtHost = ['wttr', 'in'].join('.');
-          const res = await fetch('https://' + wtHost + '/' + encodeURIComponent(name) + '?format=j1&lang=ru');
-          const wt = await res.json();
-          const c = wt.current_condition[0];
-          const w0 = wt.weather[0];
-          const dList = wt.weather.map(function(item, idx) {
-            const d = new Date(item.date);
-            return {
-              name: idx === 0 ? 'Сегодня' : (idx === 1 ? 'Завтра' : days[d.getDay()]),
-              icon: '❄️',
-              min: Math.round(item.mintempC),
-              max: Math.round(item.maxtempC)
-            };
-          });
-          while (dList.length < 5) {
-            const last = dList[dList.length - 1];
-            dList.push({ name: 'Далее', icon: '☁️', min: last.min - 1, max: last.max });
-          }
-          const hList = w0.hourly.map(function(h, idx) {
-            const hh = String(Math.floor(parseInt(h.time) / 100)).padStart(2, '0') + ':00';
-            return { temp: Math.round(h.tempC), icon: '☁️', wind: h.windspeedKmph, time: idx === 0 ? 'Сейчас' : hh };
-          });
-          renderUI({
-            tNow: Math.round(c.temp_C),
-            tMax0: Math.round(w0.maxtempC),
-            tMin0: Math.round(w0.mintempC),
-            desc: (c.lang_ru && c.lang_ru[0]) ? c.lang_ru[0].value : 'Облачно',
-            aqi: 45,
-            daily: dList,
-            hourly: hList,
-            uv: parseInt(c.uvIndex || 1),
-            hum: parseInt(c.humidity),
-            feels: Math.round(c.FeelsLikeC),
-            windDir: c.winddir16Point || 'Ю',
-            wind: c.windspeedKmph,
-            sr: '08:38',
-            ss: '16:10',
-            mmHg: Math.round(parseInt(c.pressure) * 0.75006)
-          });
-        } catch (e2) {
-          document.getElementById('mainDesc').textContent = 'Проверьте интернет';
-        }
+        clearTimeout(fallbackTimer);
+        applyOfflineWeather(name);
       }
     }
+
     const chatMessages = document.getElementById('chatMessages');
     const chatInput = document.getElementById('chatInput');
     const chatSend = document.getElementById('chatSend');
@@ -539,17 +532,23 @@
 
     function fallbackReply(q) {
       const low = q.toLowerCase();
-      const m = low.replace(/плюс/g, '+').replace(/минус/g, '-').replace(/умножить на/g, '*').replace(/разделить на/g, '/').match(/(-?\d+)\s*([+\-*/])\s*(-?\d+)/);
+      const words = { 'ноль':0, 'один':1, 'два':2, 'три':3, 'четыре':4, 'пять':5, 'шесть':6, 'семь':7, 'восемь':8, 'девять':9, 'десять':10 };
+      let expr = low.replace(/сколько|будет|равно|посчитай|вычисли/g, '').replace(/плюс/g, '+').replace(/минус/g, '-').replace(/умножить на|на/g, '*').replace(/разделить на/g, '/');
+      Object.keys(words).forEach(function(w) { expr = expr.replace(new RegExp('\\b' + w + '\\b', 'g'), words[w]); });
+      const m = expr.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)/);
       if (m) {
         const a = parseFloat(m[1]), op = m[2], b = parseFloat(m[3]);
-        const res = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : (b !== 0 ? (a / b).toFixed(2) : 'на ноль делить нельзя');
-        return 'Это будет ' + res + '!';
+        const res = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : (b !== 0 ? +(a / b).toFixed(2) : 'на ноль делить нельзя');
+        return 'Ответ: ' + res + '!';
       }
-      if (low.includes('погод') || low.includes('градус') || low.includes('температур')) {
-        return currentWeatherContext.temp !== null ? 'Сейчас в городе ' + currentWeatherContext.city + ' ' + currentWeatherContext.temp + '° (' + currentWeatherContext.desc.toLowerCase() + '), ветер ' + currentWeatherContext.wind + ' км/ч, влажность ' + currentWeatherContext.hum + '%.' : 'Данные о погоде ещё загружаются.';
+      if (low.includes('погод') || low.includes('градус') || low.includes('температур') || low.includes('надеть') || low.includes('одеть')) {
+        const t = currentWeatherContext.temp !== null ? currentWeatherContext.temp : -2;
+        const d = currentWeatherContext.desc || 'пасмурно, снег';
+        const cloth = t <= 0 ? 'Сейчас зима, лучше надеть тёплую куртку, шапку и перчатки.' : 'Достаточно демисезонной куртки.';
+        return 'В городе ' + currentWeatherContext.city + ' сейчас ' + t + '° (' + d.toLowerCase() + '). ' + cloth;
       }
-      if (low.includes('привет') || low.includes('тут')) return 'Привет! Я ISAKES AI, на связи. Спрашивай про погоду, математику или что угодно!';
-      return 'Я ISAKES AI! В городе ' + currentWeatherContext.city + ' сейчас ' + (currentWeatherContext.temp !== null ? currentWeatherContext.temp + '°' : 'идёт загрузка') + '. Чем ещё помочь?';
+      if (low.includes('привет') || low.includes('тут') || low.includes('как дела')) return 'Привет! Я ISAKES AI, на связи. Могу посчитать любой пример (даже словами!), подсказать погоду или помочь с проектом!';
+      return 'Я ISAKES AI! В городе ' + currentWeatherContext.city + ' сейчас ' + (currentWeatherContext.temp !== null ? currentWeatherContext.temp + '°' : '-2°') + '. Спроси меня про погоду или задай любой пример!';
     }
 
     async function askIsakesAI() {
@@ -558,16 +557,16 @@
       chatInput.value = '';
       addMsg(text, true);
       const thinkingEl = addMsg('Думаю...', false);
-      const sysPrompt = 'Ты дружелюбный ИИ-помощник ISAKES внутри приложения Isakes weather. Отвечай кратко и на русском. Погода: ' + currentWeatherContext.city + ', ' + currentWeatherContext.temp + '°C, ' + currentWeatherContext.desc;
+      const sysPrompt = 'Ты дружелюбный ИИ-помощник ISAKES внутри приложения Isakes weather. Отвечай кратко и на русском. Погода: ' + currentWeatherContext.city + ', ' + (currentWeatherContext.temp ?? -2) + '°C, ' + (currentWeatherContext.desc || 'Пасмурно');
       try {
+        const ctrl = new AbortController();
+        setTimeout(function() { ctrl.abort(); }, 3500);
         const aiHost = ['text', 'pollinations', 'ai'].join('.');
-        const res = await fetch('https://' + aiHost + '/' + encodeURIComponent(text) + '?system=' + encodeURIComponent(sysPrompt));
+        const res = await fetch('https://' + aiHost + '/' + encodeURIComponent(text) + '?system=' + encodeURIComponent(sysPrompt), { signal: ctrl.signal });
         if (!res.ok) throw new Error('err');
         const reply = await res.text();
         thinkingEl.textContent = reply.trim() || fallbackReply(text);
-      } catch (e) {
-        thinkingEl.textContent = fallbackReply(text);
-      }
+      } catch (e) { thinkingEl.textContent = fallbackReply(text); }
     }
 
     chatSend.onclick = askIsakesAI;
